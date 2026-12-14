@@ -41,7 +41,9 @@ function el(tag, props, ...filhos) {
     else if (k === "larg") e.style.width = v;
     else e.setAttribute(k, v);
   }
-  e.append(...filhos.flat().filter((f) => f != null && f !== false));
+  const itens = filhos.flat().filter((f) => f != null && f !== false);
+  // texto solto numa linha de detalhes vira <span>, para o espaço entre eles valer
+  e.append(...(e.className === "sob" ? itens.map((f) => (typeof f === "string" ? el("span", {}, f) : f)) : itens));
   return e;
 }
 const fmt = (o) => new Intl.DateTimeFormat("pt-BR", { timeZone: FUSO, ...o });
@@ -75,8 +77,9 @@ function porDia(itens, linha) {
 function telaAgenda() {
   const agora = Date.now();
   const itens = canais().flatMap((c) => c.agenda.filter((v) => v.quando).map((v) => ({ ...v, c, d: new Date(v.quando) })));
-  const futuros = itens.filter((v) => +v.d > agora - 36e5);
-  const passou = itens.filter((v) => +v.d <= agora - 36e5).map((v) => ({ ...v, situacao: v.situacao === "agendado" ? "no ar" : v.situacao }));
+  const futuros = itens.filter((v) => v.situacao === "agendado" && +v.d > agora);
+  const esperando = itens.filter((v) => v.situacao !== "agendado").sort((a, b) => a.d - b.d);
+  const passou = itens.filter((v) => v.situacao === "agendado" && +v.d <= agora);
   const noAr = canais().flatMap((c) => c.no_ar.filter((v) => v.quando).map((v) => ({ ...v, c, d: new Date(v.quando) })))
     .concat(passou).sort((a, b) => b.d - a.d).slice(0, 10);
   const linha = (v) => el("div", { class: "item" },
@@ -84,8 +87,11 @@ function telaAgenda() {
     el("div", {},
       el("div", { class: "titulo" }, semTags(v.titulo)),
       el("div", { class: "sob" }, seloCanal(v.c), v.tipo === "short" ? "Short" : "Vídeo longo",
-        el("span", { class: `selo ${v.situacao === "agendado" ? "certo" : "espera"}` }, v.situacao === "agendado" ? "agendado" : "esperando aprovação"))));
+        el("span", { class: "selo certo" }, "agendado"))));
   return [
+    esperando.length ? grupo("Esperando você aprovar na Vila", ...esperando.map((v) => el("div", { class: "item largo" },
+      el("div", { class: "titulo" }, semTags(v.titulo)),
+      el("div", { class: "sob" }, seloCanal(v.c), v.tipo === "short" ? "Short" : "Vídeo longo")))) : null,
     ...(futuros.length ? porDia(futuros, linha) : [grupo("Próximos vídeos", vazio("Nada agendado. Os vídeos entram aqui assim que ficam prontos."))]),
     noAr.length ? grupo("Já no ar", ...noAr.map((v) => el("div", { class: "item largo" },
       el("div", { class: "titulo" }, semTags(v.titulo)),
@@ -148,7 +154,7 @@ function desenhar() {
   const telas = { agenda: telaAgenda, producao: telaProducao, roteiros: telaRoteiros, metas: telaMetas };
   const d = new Date(dados.atualizado_em);
   const horas = (Date.now() - d) / 36e5;
-  $("#quando").textContent = `Atualizado ${chaveDia(d) === chaveDia(new Date()) ? "hoje" : "em " + fmt({ day: "2-digit", month: "2-digit" }).format(d)} às ${hora(d)}${horas > 13 ? ". O computador está desligado desde então." : ""}`;
+  $("#quando").textContent = `Atualizado ${chaveDia(d) === chaveDia(new Date()) ? "hoje" : "em " + fmt({ day: "2-digit", month: "2-digit" }).format(d)} às ${hora(d)}${horas > 13 ? ". O computador deve estar desligado desde então." : ""}`;
   $("#quando").className = horas > 13 ? "velho" : "";
   $("#canais").replaceChildren(...[null, ...dados.canais].map((c) => el("button", {
     type: "button", "aria-pressed": String(canal === (c ? c.nome : null)),
