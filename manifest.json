@@ -1,0 +1,1 @@
+{"name": "Meus canais", "short_name": "Canais", "start_url": "./", "display": "standalone", "background_color": "#12171a", "theme_color": "#12171a", "icons": [{"src": "icone.svg", "sizes": "any", "type": "image/svg+xml"}]}
